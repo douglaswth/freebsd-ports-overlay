@@ -1,5 +1,5 @@
-TIMESTAMP = 1794609716
-SHA256 (go/devel_gitea-runner/gitea-runner-v6.0.0/v6.0.0.tar.gz) = 563cdba528c213114c8d00f3b34d049f10049f288ef9f4e0e6d1b6946343d498
-SIZE (go/devel_gitea-runner/gitea-runner-v6.0.0/v6.0.0.tar.gz) = 640955
-SHA256 (go/devel_gitea-runner/gitea-runner-v6.0.0/go.mod) = 116b5dbeb89289c3adfca74cdac8c2acd2b1a82d7cefc5d161ef4af4a387f16a
-SIZE (go/devel_gitea-runner/gitea-runner-v6.0.0/go.mod) = 2376
+TIMESTAMP = 1795198933
+SHA256 (go/devel_gitea-runner/gitea-runner-v6.0.1/v6.0.1.tar.gz) = 302baec8d250021ce518f477f59ca774ca2bd79a27f87143e468dea29ddf9630
+SIZE (go/devel_gitea-runner/gitea-runner-v6.0.1/v6.0.1.tar.gz) = 646314
+SHA256 (go/devel_gitea-runner/gitea-runner-v6.0.1/go.mod) = 40b20b00090964ae5c9fc85c15e6b461261e257bbd00f61224889b25b91a2fc0
+SIZE (go/devel_gitea-runner/gitea-runner-v6.0.1/go.mod) = 2375

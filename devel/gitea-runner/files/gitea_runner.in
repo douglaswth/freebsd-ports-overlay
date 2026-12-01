@@ -127,6 +127,11 @@ gitea_runner_prestart()
 		install -d -o "${_runner_user}" -g "${gitea_runner_group}" \
 		    -m 750 "${gitea_runner_dir}" || return 1
 	fi
+	# syslogd does not create log files, so create the runner's from its
+	# newsyslog entry, as newsyslog does at boot. The entry's C flag says
+	# whether to create it.
+	/usr/sbin/newsyslog -CN \
+	    -f %%PREFIX%%/etc/newsyslog.conf.d/gitea-runner.conf
 }
 
 run_rc_command "$1"

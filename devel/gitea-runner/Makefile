@@ -1,6 +1,6 @@
 PORTNAME=	gitea-runner
 DISTVERSIONPREFIX=	v
-DISTVERSION=	6.0.0
+DISTVERSION=	6.0.1
 CATEGORIES=	devel
 MASTER_SITES=	https://gitea.com/gitea/runner/archive/:src
 DISTFILES=	${DISTVERSIONFULL}.tar.gz:src
@@ -14,6 +14,8 @@ LICENSE_COMB=	multi
 LICENSE_FILE_APACHE20=	${WRKSRC}/act/container/DOCKER_LICENSE
 LICENSE_FILE_BSD3CLAUSE=	${WRKSRC}/act/lookpath/LICENSE
 LICENSE_FILE_MIT=	${WRKSRC}/LICENSE
+
+RUN_DEPENDS=	git:devel/git
 
 USES=		go:1.27+,modules
 USE_RC_SUBR=	gitea_runner
@@ -44,6 +46,7 @@ post-install:
 		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d \
 		${STAGEDIR}${PREFIX}/etc/syslog.d \
 		${STAGEDIR}/var/db/gitea-runner
+	${INSTALL_DATA} ${FILESDIR}/config.yaml.sample ${STAGEDIR}${ETCDIR}
 	${INSTALL_DATA} ${FILESDIR}/newsyslog.conf \
 		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d/gitea-runner.conf.sample
 	${INSTALL_DATA} ${FILESDIR}/syslog.conf \
