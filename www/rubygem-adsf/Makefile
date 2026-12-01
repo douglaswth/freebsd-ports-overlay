@@ -1,5 +1,5 @@
 PORTNAME=	adsf
-PORTVERSION=	1.4.6
+PORTVERSION=	1.5.3
 CATEGORIES=	www rubygems
 MASTER_SITES=	RG
 
@@ -9,7 +9,8 @@ WWW=		https://github.com/ddfreyne/adsf
 
 LICENSE=	MIT
 
-RUN_DEPENDS=	rubygem-rack16>=1.0.0:www/rubygem-rack16
+RUN_DEPENDS=	rubygem-rack>=1.0.0,3<4,3:www/rubygem-rack \
+		rubygem-rackup>=2.1<3:www/rubygem-rackup
 
 NO_ARCH=	yes
 USES=		gem
