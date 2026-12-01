@@ -5,7 +5,7 @@ MASTER_SITES=	RG
 
 MAINTAINER=	douglas@douglasthrift.net
 COMMENT=	Web server that can be spawned in any directory
-WWW=		https://github.com/ddfreyne/adsf
+WWW=		https://github.com/denisdefreyne/adsf
 
 LICENSE=	MIT
 
