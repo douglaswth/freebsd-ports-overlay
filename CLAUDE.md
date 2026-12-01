@@ -289,7 +289,12 @@ starting. They ran the `testport` the next morning without saying so, and
 nobody looked at the result until they asked. The `add-port`, `update-port`
 and `review-port-pr` skills say how to watch a `testport` run; a
 `poudriere bulk` writes its runs to the same
-`/usr/local/poudriere/data/logs/bulk/<jail>-githead/` directory.
+`/usr/local/poudriere/data/logs/bulk/<jail>-githead/` directory. Report each
+step when it ends: a watch over a `poudriere bulk` and the `pkg add` after it
+reports the build when the build ends. On 2026-12-01 a background command
+logged a `devel/gitea-runner` bulk as it finished, but notified only when it
+exited after the install, so the build's result went unreported until the user
+asked.
 
 Submission goes through Bugzilla, product "Ports & Packages", component
 "Individual Port(s)", titled `category/portname: Update to X.Y`. The handbook

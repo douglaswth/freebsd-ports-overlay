@@ -179,7 +179,12 @@ asks for a run with all options selected and one with all deselected.
 hands over its command, caronade (step 11) from the moment the job id is
 known. A loop that waits only for the result says nothing until the end. Say
 what each event shows as it arrives. A monitor lasts at most 30 minutes, so
-re-arm it until the build ends.
+re-arm it until the build ends; its expiring is no reason to switch to a
+background command. **A background command is that loop**, even one that logs
+every event: it notifies you only when it exits, so whatever it logged goes
+unseen until then. A watch over more than one step, such as a
+`poudriere bulk` and then `pkg add` of its package, reports each step when it
+ends, not when the last one does.
 
 - **caronade:** poll the job's JSON every 30 seconds or more, letting a failed
   fetch pass, and emit each queue's `Status` as it changes, `portlint`

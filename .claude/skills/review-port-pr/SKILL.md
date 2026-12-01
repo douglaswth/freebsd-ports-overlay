@@ -251,7 +251,12 @@ rake testport
 **Follow the build with `Monitor`, from the turn that hands over the
 command.** A loop that waits only for the result says nothing until the end.
 Say what each event shows as it arrives. A monitor lasts at most 30 minutes, so
-re-arm it until the build ends.
+re-arm it until the build ends; its expiring is no reason to switch to a
+background command. **A background command is that loop**, even one that logs
+every event: it notifies you only when it exits, so whatever it logged goes
+unseen until then. A watch over more than one step, such as a
+`poudriere bulk` and then `pkg add` of its package, reports each step when it
+ends, not when the last one does.
 
 - `rake testport` shows you no output, and its runs are under
   `/usr/local/poudriere/data/logs/bulk/<jail>-githead/`. The Rakefile picks the
