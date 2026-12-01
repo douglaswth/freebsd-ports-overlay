@@ -1,6 +1,6 @@
---- internal/app/cmd/daemon.go.orig	2026-11-19 05:17:22 UTC
+--- internal/app/cmd/daemon.go.orig	2026-11-27 16:31:36 UTC
 +++ internal/app/cmd/daemon.go
-@@ -371,6 +371,7 @@ var commonSocketPaths = []string{
+@@ -376,6 +376,7 @@ var commonSocketPaths = []string{
  var commonSocketPaths = []string{
  	"/var/run/docker.sock",
  	"/run/podman/podman.sock",

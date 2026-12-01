@@ -1,6 +1,6 @@
 PORTNAME=	gitea-runner
 DISTVERSIONPREFIX=	v
-DISTVERSION=	6.0.1
+DISTVERSION=	6.1.0
 CATEGORIES=	devel
 MASTER_SITES=	https://gitea.com/gitea/runner/archive/:src
 DISTFILES=	${DISTVERSIONFULL}.tar.gz:src
