@@ -30,15 +30,27 @@ def update_portstree_map(map = {})
   map
 end
 
+GIT_SAFE_DIRECTORY_ENV = %w(GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0).freeze
+
 def with_portsdir(path, &block)
   # Set PORTSDIR around a command rather than prefixing it, so rake echoes the
   # command alone. Restored afterwards so it cannot leak into another task in
   # the same invocation (rake portlint diff).
-  old = ENV['PORTSDIR']
+  #
+  # The tree is owned by root, so git refuses to read it ("detected dubious
+  # ownership") unless it is marked safe. portlint asks git whether each
+  # dependency port is committed there and ignores git's exit status, so the
+  # refusal reads as "only partially added to git and not committed" for every
+  # dependency. Marking it safe through the environment covers this command
+  # alone, without touching any git config.
+  old = (['PORTSDIR'] + GIT_SAFE_DIRECTORY_ENV).to_h {|name| [name, ENV[name]] }
   ENV['PORTSDIR'] = path.to_s
+  ENV['GIT_CONFIG_COUNT'] = '1'
+  ENV['GIT_CONFIG_KEY_0'] = 'safe.directory'
+  ENV['GIT_CONFIG_VALUE_0'] = path.to_s
   block.call
 ensure
-  ENV['PORTSDIR'] = old
+  old&.each {|name, value| ENV[name] = value }
 end
 
 def clean_version(version)

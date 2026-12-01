@@ -265,6 +265,15 @@ helper sets and restores the variable around the call rather than prefixing the
 command, so `rake` still echoes `portlint -C` and the override does not leak
 into another task in the same invocation.
 
+The helper also marks that tree safe for git, through `GIT_CONFIG_COUNT`,
+`GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, restored the same way. The tree is
+owned by root, so git otherwise refuses it as "dubious ownership", and
+`portlint` — which asks git whether each dependency port is committed there
+and ignores git's exit status — reports every dependency as "only partially
+added to git and not committed (untracked: ; added but uncommitted: )".
+Those empty lists are the sign. Observed from 2026-11-30 with portlint 2.26.0_1
+and fixed here on 2026-12-01; a bare `portlint` outside `rake` still hits it.
+
 `portclippy` and `portfmt` need no ports tree at all — they parse the Makefile —
 so unlike `portlint`, `diff` and `testport` they carry no `update_githead`
 prerequisite and never need `sudo`.
