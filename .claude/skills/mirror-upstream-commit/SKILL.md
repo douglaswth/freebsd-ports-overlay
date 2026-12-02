@@ -171,6 +171,11 @@ there is nothing for CI to add. Before a bulk import, either disable the webhook
 for the duration or put `CI: no` in the messages — the tag must start its line,
 and is matched case-insensitively with `no` tested before `yes`.
 
+A bulk import pushed in one go also runs into Gitea's limit: it sends caronade
+only the newest five commits of a push, so with CI wanted, commits that need a
+job must be among the newest five of a push (this repo's `CLAUDE.md`,
+"Caronade CI", has the batching command).
+
 Measured on the 2026-10-16 push of four commits: two builds, one per
 port-touching commit, each with a `14.4/amd64` and a `portlint` job; the two
 root-level-only commits generated nothing. For one or two commits that is cheap

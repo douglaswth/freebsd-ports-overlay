@@ -374,6 +374,12 @@ every queue, including the emulated jails a default push never touches. Each
 port in the commit becomes a caronade job, whose page is
 `https://caronade.douglasthrift.net/builds/<job id>/`, with the full logs.
 
+**Commits that need a job must be among the newest five of a push.** Gitea
+sends caronade only the newest five commits of a push, so an older one gets no
+job and no error; this repo's `CLAUDE.md` ("Caronade CI") has the mechanism and
+the batching command. After any push, count the jobs against the port-touching
+commits pushed.
+
 **Poll the job's JSON, not Gitea's commit statuses.**
 `https://caronade.douglasthrift.net/logs/<job id>/jobdata.v1.json` lists every
 queue the job was given under `Build`, each with a `Status` of `waiting`,

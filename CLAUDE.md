@@ -84,6 +84,18 @@ touching `www/mod_wsgi/Makefile` generates a job for `www/mod_wsgi`. Commit
 subjects are never consulted, whatever caronade's own README says. A commit
 that touches only root-level files, this one included, generates nothing.
 
+**Every commit that needs a job must be among the newest five of its push.**
+Gitea cuts the commit list of a push to `[ui] FEED_MAX_COMMIT_NUM`, 5 by
+default and unset on this server, before it notifies webhooks
+(`services/repository/push.go`), and the list is newest first. Commits that
+generate no job (root-level files only, or `CI: no`) still take up places, but
+losing them costs nothing; a dropped commit that needed a build gets no job and
+no error. So when a push holds more than five, split it oldest first so each
+batch ends with a commit that needs CI in its last five, naming its newest
+commit: `git push origin <sha>:master`. Observed 2026-12-02: six commits, one
+of them root-level only, built four ports, and `converters/py-unidecode`'s, the
+oldest, had no job until its push was replayed.
+
 **But `.claude/skills/<name>/SKILL.md` is three deep, so a skill change does
 generate a job — for the non-existent port `.claude/skills`, which fails.**
 Observed 2026-10-19: pushing three commits, two of which touched
