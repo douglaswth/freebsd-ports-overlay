@@ -122,16 +122,24 @@ A missing one means another upstream commit to the port landed in between, and
 Step 3's ordering rule applies instead. When all are present, Step 4's
 `git apply --check` failing is expected; this check takes its place.
 
-`git am -3 <sha>.patch` then falls back to a three-way merge. Resolve each
-conflict by taking upstream's side, since the mirror has to match upstream. Then
-run Step 6's comparison while `git am` is still stopped, because a file that
-merged cleanly can still hold an overlay change the committer dropped, and
-continue only when every file matches:
+`git am -3 <sha>.patch` then falls back to a three-way merge.
+
+**When the merge is clean, `git am` commits straight away and never stops.**
+Run Step 6's comparison on the new commit, since a file that merged cleanly can
+still hold an overlay change the committer dropped. On a mismatch, write
+upstream's copy over the file with Step 6's `gh api … | base64 -d > <file>`,
+then `git add <file> && git commit --amend --no-edit`, which keeps the author,
+the author date and upstream's message.
+
+**When it conflicts, `git am` stops.** Resolve each conflict by taking
+upstream's side, since the mirror has to match upstream. Then run Step 6's
+comparison while it is still stopped, for the same reason, and continue only
+when every file matches:
 
 ```sh
 git restore --theirs <file> && git add <file>
 # Step 6's comparison loop, against <sha>
-unlock-gpg -c && git am --continue
+git am --continue
 ```
 
 The result is one commit with upstream's message and trailers, changing only
@@ -145,7 +153,10 @@ Worked example, 2026-12-03: upstream `719a9f6c3105`, py-unidecode 1.4.0 as
 committed by Yusuf Yaman (nxjoseph@) with a PEP 517 build switch and unittest
 support, on top of the overlay's `66eb9a1`. The Makefile conflicted and was
 taken from upstream; the distinfo already matched upstream, so only the Makefile
-changed. It landed as `249ced8`.
+changed. It landed as `249ced8`. The same day, `e52a167a7c74` (rubygem-adsf
+1.5.3, whose committer also updated `WWW`) merged cleanly on top of `7bcd9fd`
+and landed as `071ea4d` without stopping; Step 6 then found all three files
+byte-identical to upstream.
 
 ## Step 4: Preflight
 
@@ -175,9 +186,6 @@ against a tree the earlier ones never reached:
 git am <first>.patch && git am <second>.patch
 ```
 
-If it exits non-zero with **no git output at all**, nothing was written — report
-that and stop rather than retrying the `am`.
-
 Whitespace warnings from `git am` on a patch that adds a `files/patch-*` are
 normal: the embedded patch's own context lines carry trailing whitespace
 upstream too.
@@ -200,6 +208,20 @@ for f in $(git ls-files <category>/<port>); do
   cmp -s "$f" "$tmp/up.$$" && echo "same    $f" || echo "DIFFERS $f"
 done
 ```
+
+That loop only reaches files the overlay has, so also compare the file lists,
+which catches a file upstream added that the mirror lacks, or one it removed
+that the mirror kept. No output means the lists match:
+
+```sh
+gh api "repos/freebsd/freebsd-ports/git/trees/<sha>:<category>/<port>?recursive=1" \
+  --jq '.tree[] | select(.type == "blob") | "<category>/<port>/" + .path' \
+  | sort > "$tmp/up.list"
+git ls-files <category>/<port> | sort | diff - "$tmp/up.list"
+```
+
+Ask for the port's own tree, as above, not the whole commit's: the ports tree is
+too big for one listing, which GitHub returns truncated and empty of the port.
 
 Byte-identical across the whole directory is what settles it. This matters most
 where the local file has diverged from upstream for a reason — a clean apply on
@@ -261,9 +283,9 @@ those would leak into an upstream submission.
   upstream's blobs.
 - **Mirroring a dependent pair in message order rather than author-date order.**
   Check which commit creates a file the other modifies.
-- **Splitting a dependent series across separate tool calls.** Anything that
-  must hold between the patches — an authenticated state, a precondition — can
-  lapse in the gap, stranding the later ones. One chained command.
+- **Splitting a dependent series across separate tool calls.** A later patch
+  can then be applied after an earlier one failed, against a tree the earlier
+  one never reached. One `&&`-chained command stops at the first failure.
 - **Building a conclusion from output sliced with `head`/`tail`.** And an empty
   `grep` cannot distinguish "absent" from "the command died" — check the exit
   status alongside filtered output.
