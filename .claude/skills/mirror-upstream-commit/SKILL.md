@@ -33,7 +33,9 @@ than your own copy of it. Measured 2026-10-16: 16 of the 22 ports returned hits
 and 14 of those were commits already present.
 
 So match on **subject and author date** against local history before concluding
-anything is new:
+anything is new. A hit whose author date matches a local commit but whose subject
+differs is usually a submission from here that landed with the committer's
+changes; see Step 3a:
 
 ```sh
 git log --date=short --pretty='%h %ad %an | %s' -- <category>/<port>
@@ -93,12 +95,57 @@ the port directory must first be synced to the state the patch expects.
 
 `git am -3` does **not** rescue a mismatch here: the blobs named in the patch's
 `index` lines are not in this repo's object store unless the ports tree has been
-added as a remote and fetched.
+added as a remote and fetched. The one exception, a submission that landed with
+the committer's changes, is Step 3a.
 
-The worked example, mirrored 2026-10-16: `0d01e25f7` ("fix Python library
+The ordering example, mirrored 2026-10-16: `0d01e25f7` ("fix Python library
 linking") *creates* `www/mod_wsgi/files/patch-configure.ac`, and `6228cc78a`
 (6.1.1) *modifies* that same file. Out of order, the second fails on a file that
 does not exist yet. They landed as `d4319e0` and `bf770f8`, in that order.
+
+## Step 3a: A submission that landed with the committer's changes
+
+When a commit prepared here was submitted upstream and the committer changed it
+before landing it, the overlay's own commit was built on the same starting state
+as the upstream patch, so the blobs the patch starts from *are* here, and
+`git am -3` can merge it. Step 1 shows this case as an upstream commit carrying
+a local commit's author date under a different subject, the committer's.
+
+Check the id before the `..` on each `index` line, skipping the all-zero ones
+that new files carry:
+
+```sh
+git cat-file -e <blob> && echo present
+```
+
+A missing one means another upstream commit to the port landed in between, and
+Step 3's ordering rule applies instead. When all are present, Step 4's
+`git apply --check` failing is expected; this check takes its place.
+
+`git am -3 <sha>.patch` then falls back to a three-way merge. Resolve each
+conflict by taking upstream's side, since the mirror has to match upstream. Then
+run Step 6's comparison while `git am` is still stopped, because a file that
+merged cleanly can still hold an overlay change the committer dropped, and
+continue only when every file matches:
+
+```sh
+git restore --theirs <file> && git add <file>
+# Step 6's comparison loop, against <sha>
+unlock-gpg -c && git am --continue
+```
+
+The result is one commit with upstream's message and trailers, changing only
+what the committer changed relative to the submitted version. If the committer
+landed it unchanged, `git am -3` prints "No changes -- Patch already applied."
+and exits 0 without a commit, so upstream's message is never recorded; that is
+the same outcome as gitea-cli 2.1.0 (`e30c0194e243`), whose files matched the
+overlay's `f4e5d4e` and which was left as it was.
+
+Worked example, 2026-12-03: upstream `719a9f6c3105`, py-unidecode 1.4.0 as
+committed by Yusuf Yaman (nxjoseph@) with a PEP 517 build switch and unittest
+support, on top of the overlay's `66eb9a1`. The Makefile conflicted and was
+taken from upstream; the distinfo already matched upstream, so only the Makefile
+changed. It landed as `249ced8`.
 
 ## Step 4: Preflight
 
@@ -205,8 +252,11 @@ those would leak into an upstream submission.
   filters on committer date; match subject and author date against local history.
 - **Writing the patch to a file without checking the fetch.** A 403 leaves the
   previous patch in place and you apply that instead.
-- **Reaching for `git am -3` when a patch conflicts.** The index blobs are not
-  in this object store; the problem is ordering or context, not merge strategy.
+- **Reaching for `git am -3` when a patch conflicts.** The index blobs are
+  usually not in this object store; the problem is ordering or context, not
+  merge strategy. The exception is a submission that landed with the
+  committer's changes, whose starting blobs are here (Step 3a): check with
+  `git cat-file -e` first.
 - **Concluding a mirror is correct because `git am` exited 0.** Compare against
   upstream's blobs.
 - **Mirroring a dependent pair in message order rather than author-date order.**

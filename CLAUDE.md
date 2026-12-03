@@ -67,6 +67,9 @@ context, so patches must be replayed in upstream author-date order, or the port
 directory must first be synced to the state the patch expects. `git am -3` does
 not rescue a mismatch here: the blobs named in the patch's `index` lines are not
 in this repo's object store unless the ports tree has been fetched as a remote.
+The exception is a commit submitted from here that the committer changed before
+landing it, whose starting blobs are here; the mirror-upstream-commit skill's
+Step 3a covers it.
 
 Finding the commits that touch a given port:
 
