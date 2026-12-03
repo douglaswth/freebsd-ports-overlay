@@ -403,6 +403,19 @@ Title: `category/portname: Update to X.Y`, or `category/portname: add FOO
 option` for an option change. Product "Ports & Packages", Component "Individual
 Port(s)".
 
+**Severity for an update is "Affects Some People", settled — don't put it to
+the user.** It reaches everyone who installs the port and every port that
+depends on it, so "Affects Only Me" is wrong for it however healthy the old
+version is; save anything higher for a breakage that really is widespread.
+Observed 2026-12-01: bug 301349, filed as "Affects Only Me", was raised to
+"Affects Some People" by its committer, and on 2026-12-02 offering "Affects
+Only Me" for py-unidecode, a dependency of 15 ports, was rightly called a
+nonsense question.
+
+**The description carries only what a committer needs.** Name added or deleted
+files when there are any (below); when there are none, say nothing — a "No
+files are added or removed." line adds nothing.
+
 From the Problem Reports article, which is where `upgrading` defers submission
 mechanics and which specifies things the handbook does not:
 
