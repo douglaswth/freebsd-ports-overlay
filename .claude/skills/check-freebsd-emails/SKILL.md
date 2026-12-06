@@ -60,7 +60,7 @@ to classify; the body carries the arguments.
 | "Problem reports … need special attention" | the open PRs awaiting action | reconcile, step 2 |
 | Bug mail where the user is only on CC | nothing actionable | no action |
 
-Three classifications that are easy to get wrong, each found by getting it
+Four classifications that are easy to get wrong, each found by getting it
 wrong:
 
 - **Read the requestee, not the flag name.** A `maintainer-feedback?` in a
@@ -70,6 +70,11 @@ wrong:
 - **A flag on a closed bug is residue, not work.** Bug 298985 is Closed FIXED
   with `maintainer-feedback?` still set. Nothing is owed. Do not present these
   as a queue.
+- **An old request the user hasn't answered is a question, not a drafting job.**
+  Before routing a `maintainer-feedback` request to `review-port-pr`, check how
+  long it has been open and whether anything has happened on the bug since. A
+  request untouched for months opens with the question — answer it now, or mark
+  the mail read — not with a drafted reply.
 - **Human correspondence from committers is real queue mail and may not be
   filed with the rest.** Service senders (bugzilla, portscout, pkg-fallout,
   FreshPorts) are easy to filter on; mail from an individual committer — often

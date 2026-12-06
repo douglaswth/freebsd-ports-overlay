@@ -82,6 +82,12 @@ you, verified on a `PORTVERSION` port. Use
 hand-editing it — and `portedit bump-epoch -i` for the rarer `PORTEPOCH` case,
 when a new version sorts *lower* than the old one.
 
+**A LICENSE change is checked against older releases' own metadata, not against
+the project's account of its history.** A changelog line such as "remains MIT
+licensed as always" is a claim; the license fields of earlier releases on PyPI,
+or the language's equivalent registry, show what the port was actually
+packaging. The commit message says what changed upstream and in which release.
+
 ## Step 4: `USES` changes are lookups, not judgments
 
 Any `USES` line you touch gets checked against the `uses` chapter — 3,221 lines
@@ -354,6 +360,18 @@ or a rewritten `UPDATING` entry is exactly the kind of choice the earlier
 reviewer never saw; passing lint and `testport` says nothing about whether it
 is right.
 
+**Recommend what upstream declares.** When the review or your own reading
+suggests a dependency, option or patch that upstream doesn't carry, the
+recommendation is upstream's choice unless a build or test here fails without
+the change. Reading the code to predict a failure is a reason to run a test,
+not to depart from upstream.
+
+**Before recommending a patch another distribution carries, trace what it
+changes on FreeBSD.** A fix Arch or Debian ships is evidence of a problem on
+their platform. Follow the patched code on FreeBSD — which backend is chosen,
+which option enables it, what the default is — and say what the patch changes
+here before putting it to the user.
+
 ## Step 11: Submit
 
 **Commit first, then submit.** Once the user has seen the verified review and
@@ -412,9 +430,17 @@ Observed 2026-12-01: bug 301349, filed as "Affects Only Me", was raised to
 Only Me" for py-unidecode, a dependency of 15 ports, was rightly called a
 nonsense question.
 
-**The description carries only what a committer needs.** Name added or deleted
+**The description carries only what a committer needs.** Each bullet says why
+a change was made — the upstream change that forced it — not what each line of
+the patch does, which the attached patch already shows. Name added or deleted
 files when there are any (below); when there are none, say nothing — a "No
 files are added or removed." line adds nothing.
+
+**A correction to the description goes into the attached patch's header too.**
+The attachment is `git format-patch` output, so its header is the commit message
+a committer applies with `git am`. Fix the same sentence in both places, then
+confirm that `git mailinfo` still parses the patch and that its diff still
+reverse-applies to `HEAD`.
 
 From the Problem Reports article, which is where `upgrading` defers submission
 mechanics and which specifies things the handbook does not:

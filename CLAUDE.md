@@ -5,6 +5,12 @@ Working copy of the FreeBSD ports maintained upstream by
 FreeBSD ports tree; this repo is where changes are prepared before they are
 submitted, and where upstream changes are mirrored back.
 
+**This repository is public, so nothing in it names the user's own tools or
+setup — shell helpers, how keys are unlocked, how commits get signed.** Commands
+written here are the ones any contributor could run (`git`, `rake`, `poudriere`,
+`portlint`, `bugzilla`); the rest is the user's own and stays in their own
+instructions.
+
 ## Commit messages
 
 **Never add `Co-Authored-By: Claude ...` or `Claude-Session: ...` trailers to
@@ -80,6 +86,11 @@ gh api "repos/freebsd/freebsd-ports/commits?path=dns/rubygem-simpleidn&since=<is
 
 ## Caronade CI
 
+**Offer the push in the same message as each commit, saying which of the
+commits it carries will get caronade jobs.** Pushing is the user's call, but a
+commit that is never offered has nothing to prompt the push, and only the push
+starts the CI that checks it.
+
 A Gitea push webhook on this repository drives caronade, which derives the
 affected ports from each commit's **changed file paths** — the first two
 segments of any added or modified path at least three deep, so a commit
@@ -98,6 +109,22 @@ batch ends with a commit that needs CI in its last five, naming its newest
 commit: `git push origin <sha>:master`. Observed 2026-12-02: six commits, one
 of them root-level only, built four ports, and `converters/py-unidecode`'s, the
 oldest, had no job until its push was replayed.
+
+**To run a commit's jobs again, replay its push.** caronade can't re-run a job,
+and Gitea redelivers a webhook only from the repository's settings page. Check
+`jls` first: a jail left behind by a failed build makes every later build fail
+with "jail already running". Then take the `PushEvent` from an earlier job's
+`https://caronade.douglasthrift.net/logs/<job id>/jobdata.v1.json` and replace
+its commit with the one to rebuild: `id`, `message` and `url`, and `added`,
+`modified` and `removed` from `git diff-tree --no-commit-id -r --name-status
+<sha>`. Set `after` to the sha and `total_commits` to 1, and restore what
+caronade trims when it saves the event: `repository.clone_url`,
+`repository.default_branch` and `repository.id`. POST it to
+`https://caronade.douglasthrift.net/` with `Content-Type: application/json`,
+`X-GitHub-Event: push` (caronade reads GitHub's header names, which Gitea also
+sends) and `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the body, keyed with
+the webhook's secret>`. Replay one commit at a time, so that
+each replay builds only that commit's ports.
 
 **But `.claude/skills/<name>/SKILL.md` is three deep, so a skill change does
 generate a job — for the non-existent port `.claude/skills`, which fails.**
@@ -146,7 +173,11 @@ there is nothing for CI to add.
 `rake` targets for working on ports. Note the Rakefile shells out to
 `poudriere ports -l -q` at load time, so every target needs poudriere installed.
 
-- `rake` / `rake update_githead` — create or update the `githead` poudriere ports tree
+- `rake` / `rake update_githead` — create or update the `githead` poudriere ports tree.
+  It updates only when the tree's timestamp in `poudriere ports -l -q` is before
+  today, so check that timestamp before asking the user to run it: any
+  `rake testport`, `portlint`, `diff` or `makepatch` since midnight has already
+  done it.
 - `rake register_overlay` — register this working copy as a poudriere ports tree
   named `overlay`, via `poudriere ports -c -m null -M <repo> -f none`. `-m null`
   means poudriere registers the directory without creating or populating it, and
@@ -305,7 +336,10 @@ in the same turn you hand over the command, and keep it going until the run
 shows up: they may not get to it for hours, and may start it without saying
 so. When a watch runs out with no run, say so in one line, give the command
 again and set the watch up again. When they next write, check for a new run
-and give its result in your reply. Observed 2026-11-18 and 2026-11-19: twice
+and give its result in your reply. The watch reports every way a run can end —
+a failure as well as a success — and its own exit: a watch that stops at the
+first failure without saying so leaves that failure, and the rest of the run,
+unseen. Observed 2026-11-18 and 2026-11-19: twice
 a watch set up with the command ran out before the user started the run, and
 twice it was not set up again — the first time because the skills then said
 to ask instead, the second while waiting for the user to say they were
