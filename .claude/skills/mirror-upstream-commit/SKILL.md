@@ -1,7 +1,7 @@
 ---
 name: mirror-upstream-commit
 description: Bring a landed FreeBSD ports commit into this overlay with git am, preserving the original author and author date. Use when a commit-hook or FreshPorts mail reports a commit to a maintained port, or when checking whether the overlay has fallen behind upstream.
-allowed-tools: Bash(gh api *) Bash(fetch *) Bash(git *) Bash(grep *) Bash(cmp *) Bash(base64 *) Bash(mktemp *) Read Grep Glob AskUserQuestion
+allowed-tools: Bash(gh api *) Bash(fetch *) Bash(git *) Bash(grep *) Bash(diff *) Read Grep Glob AskUserQuestion
 ---
 
 # Mirror an Upstream Commit
@@ -15,14 +15,20 @@ Triggers: a commit-hook "A commit references this bug" mail; a FreshPorts
 watch-list notification; or a periodic check for drift, which is the
 mail-independent mode where the sharp edges live.
 
+**Run each step as its own plain command, with the values written out, not as
+one script with loops and variables.** Each command then reports its own failure
+and can be matched against `allowed-tools` by itself. The exceptions are the
+short pipes and `&&` pairs written in the steps, and Step 5's chain, which keeps
+a dependent series from continuing past a failure.
+
 ## Step 1: Find what is missing
 
 Per port, ask upstream for commits newer than the last one this repo has:
 
 ```sh
-last=$(git log -1 --format='%aI' -- <category>/<port>)
-since=$(python3 -c "import datetime,sys;d=datetime.datetime.fromisoformat(sys.argv[1]);print((d+datetime.timedelta(seconds=1)).isoformat())" "$last")
-gh api "repos/freebsd/freebsd-ports/commits?path=<category>/<port>&since=$since" \
+git log -1 --format='%aI' -- <category>/<port>
+# <since>: that date plus one second, in UTC (e.g., 2026-12-08T20:04:58Z)
+gh api 'repos/freebsd/freebsd-ports/commits?path=<category>/<port>&since=<since>' \
   --jq '.[] | "\(.sha[0:9]) \(.commit.author.date[0:10]) \(.commit.message|split("\n")[0])"'
 ```
 
@@ -61,9 +67,10 @@ it has to be handled rather than assumed away. The piped form fails safely —
 check the fetch succeeded, or it applies whatever patch was left there last:
 
 ```sh
-fetch -qo "$sha.patch" "https://github.com/freebsd/freebsd-ports/commit/$sha.patch" \
-  || { echo "fetch failed"; exit 1; }
+fetch -qo <sha>.patch "https://github.com/freebsd/freebsd-ports/commit/<sha>.patch"
 ```
+
+Go on only if it exited 0.
 
 The fallback is a local clone of the ports tree:
 
@@ -127,9 +134,18 @@ Step 3's ordering rule applies instead. When all are present, Step 4's
 **When the merge is clean, `git am` commits straight away and never stops.**
 Run Step 6's comparison on the new commit, since a file that merged cleanly can
 still hold an overlay change the committer dropped. On a mismatch, write
-upstream's copy over the file with Step 6's `gh api … | base64 -d > <file>`,
-then `git add <file> && git commit --amend --no-edit`, which keeps the author,
-the author date and upstream's message.
+upstream's copy over the file:
+
+```sh
+gh api -H 'Accept: application/vnd.github.raw+json' \
+  'repos/freebsd/freebsd-ports/contents/<category>/<port>/<file>?ref=<sha>' > <category>/<port>/<file>
+```
+
+Go on only if it exited 0, since a failed request writes its error message over
+the file. If upstream doesn't have the file, `git rm` it instead; if only the
+mode differs, `chmod` it. Then `git add <category>/<port> && git commit --amend
+--no-edit`, which keeps the author, the author date and upstream's message, and
+run Step 6's comparison again.
 
 **When it conflicts, `git am` stops.** Resolve each conflict by taking
 upstream's side, since the mirror has to match upstream. Then run Step 6's
@@ -137,8 +153,8 @@ comparison while it is still stopped, for the same reason, and continue only
 when every file matches:
 
 ```sh
-git restore --theirs <file> && git add <file>
-# Step 6's comparison loop, against <sha>
+git restore --theirs <category>/<port>/<file> && git add <category>/<port>/<file>
+# Step 6's comparison, against <sha>
 git am --continue
 ```
 
@@ -197,28 +213,20 @@ stop-and-ask, not a default — recover from the actual state first
 ## Step 6: Verify the content, not just the application
 
 **A clean `git am` proves the patch applied, not that the result matches
-upstream.** Compare every file in the port directory against upstream's blobs at
-the commit you mirrored:
+upstream.** Compare the port directory with upstream's at the commit you
+mirrored, by mode, blob ID and path. No output from the second command means
+every file matches and neither side has an extra one. `<tmp>` is a temporary
+directory outside this repository:
 
 ```sh
-tmp=$(mktemp -d)
-for f in $(git ls-files <category>/<port>); do
-  gh api "repos/freebsd/freebsd-ports/contents/$f?ref=<sha>" --jq '.content' \
-    | base64 -d > "$tmp/up.$$"
-  cmp -s "$f" "$tmp/up.$$" && echo "same    $f" || echo "DIFFERS $f"
-done
+gh api 'repos/freebsd/freebsd-ports/git/trees/<sha>:<category>/<port>?recursive=1' \
+  --jq '.tree[] | select(.type == "blob") | "\(.mode) \(.sha) \(.path)"' > <tmp>/up.list
+git -C <category>/<port> ls-files --format='%(objectmode) %(objectname) %(path)' \
+  | diff - <tmp>/up.list
 ```
 
-That loop only reaches files the overlay has, so also compare the file lists,
-which catches a file upstream added that the mirror lacks, or one it removed
-that the mirror kept. No output means the lists match:
-
-```sh
-gh api "repos/freebsd/freebsd-ports/git/trees/<sha>:<category>/<port>?recursive=1" \
-  --jq '.tree[] | select(.type == "blob") | "<category>/<port>/" + .path' \
-  | sort > "$tmp/up.list"
-git ls-files <category>/<port> | sort | diff - "$tmp/up.list"
-```
+`git ls-files` reads the index, so this also works while `git am` is stopped,
+once the resolved files are added.
 
 Ask for the port's own tree, as above, not the whole commit's: the ports tree is
 too big for one listing, which GitHub returns truncated and empty of the port.
