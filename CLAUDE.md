@@ -389,3 +389,48 @@ behaves differently there (the trees are root-owned, hence `safe.directory`). A
 dependency refused this way can only come from a binary package, at exactly the
 version the tree wants, so compare that with pkg.freebsd.org before starting a run.
 If they differ, the run fails at `fetch-depends` without testing the port.
+
+## Installing a port before its package is published
+
+A port can go onto a host before any package repository carries it: build it
+with `poudriere bulk`, then install from that build's output. `<jail>` is the
+jail matching the host's version and architecture, such as `144amd64`.
+
+```sh
+rake update_githead
+sudo poudriere bulk -C -j <jail> -p githead -O overlay -b latest <category>/<port>
+```
+
+- `-O overlay` takes the port from this working copy, and needs
+  `rake register_overlay` to have been run on that host. Leave it out to build
+  the port as `githead` has it, for an update that is already committed
+  upstream but not yet packaged.
+- `-C` deletes the named port's existing package first. Without it, `bulk`
+  keeps a package whose version has not changed, even when the port's files
+  have.
+
+**For a port that isn't installed yet**, add the package file:
+
+```sh
+sudo pkg add /usr/local/poudriere/data/packages/<jail>-githead/All/<pkgname>-<version>.pkg
+```
+
+**For a port that is already installed, upgrade it from the build directory
+instead of the file.** `pkg install` given the file plans a new installation
+rather than an upgrade. Point `pkg` at the directory as a repository for one
+run, which leaves the host's configured repositories alone:
+
+```sh
+repos=$(mktemp -d)
+cat > "$repos/githead.conf" <<'EOF'
+githead: {
+  url: "file:///usr/local/poudriere/data/packages/<jail>-githead",
+  enabled: yes
+}
+EOF
+sudo pkg -o REPOS_DIR="$repos" install -r githead <pkgname>
+rm -r "$repos"
+```
+
+Before confirming, check that the plan lists the package under "Installed
+packages to be UPGRADED" and changes nothing unexpected.
