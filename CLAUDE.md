@@ -409,28 +409,12 @@ sudo poudriere bulk -C -j <jail> -p githead -O overlay -b latest <category>/<por
   keeps a package whose version has not changed, even when the port's files
   have.
 
-**For a port that isn't installed yet**, add the package file:
+Then add the package file. If an older version of the port is installed,
+`pkg add` replaces it. At the same version it does nothing and still exits 0,
+so after rebuilding a port whose version hasn't changed, add `-f`. It doesn't
+upgrade dependencies that are already installed, so check that the host has
+the versions `pkg info -d -F <file>` lists.
 
 ```sh
 sudo pkg add /usr/local/poudriere/data/packages/<jail>-githead/All/<pkgname>-<version>.pkg
 ```
-
-**For a port that is already installed, upgrade it from the build directory
-instead of the file.** `pkg install` given the file plans a new installation
-rather than an upgrade. Point `pkg` at the directory as a repository for one
-run, which leaves the host's configured repositories alone:
-
-```sh
-repos=$(mktemp -d)
-cat > "$repos/githead.conf" <<'EOF'
-githead: {
-  url: "file:///usr/local/poudriere/data/packages/<jail>-githead",
-  enabled: yes
-}
-EOF
-sudo pkg -o REPOS_DIR="$repos" install -r githead <pkgname>
-rm -r "$repos"
-```
-
-Before confirming, check that the plan lists the package under "Installed
-packages to be UPGRADED" and changes nothing unexpected.
