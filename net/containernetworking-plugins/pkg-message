@@ -35,7 +35,8 @@ your other pass rules:
 
 pass out quick on lo0 keep state (sloppy)
 
-Do not use "set skip on lo0" instead: it also stops the redirections above.
+Do not use "set skip on lo0" (or "set skip on lo") instead: it also stops the
+redirections above.
 
 Redirect rules will work if the destination address is localhost (e.g. 127.0.0.1
 or ::1) - to enable this, the following line must be included in your
@@ -69,8 +70,8 @@ your other pass rules:
 
 pass out quick on lo0 keep state (sloppy)
 
-Do not use "set skip on lo0" instead: it also stops the redirections that
-filter_local enables.
+Do not use "set skip on lo0" (or "set skip on lo") instead: it also stops the
+redirections that filter_local enables.
 EOM
 }
 ]
