@@ -1,7 +1,9 @@
 # FreeBSD Ports Overlay
 
 Working copy of the FreeBSD ports maintained upstream by
-`douglas@douglasthrift.net`. The authoritative copy of every port here is the
+`douglas@douglasthrift.net`, on `master`. Changes to ports that someone else
+maintains are prepared here too, on branches of their own (see "Other
+maintainers' ports"). The authoritative copy of every port here is the
 FreeBSD ports tree; this repo is where changes are prepared before they are
 submitted, and where upstream changes are mirrored back.
 
@@ -83,6 +85,47 @@ Finding the commits that touch a given port:
 gh api "repos/freebsd/freebsd-ports/commits?path=dns/rubygem-simpleidn&since=<iso8601>" \
   --jq '.[] | "\(.sha[0:9]) \(.commit.author.date[0:10]) \(.commit.message|split("\n")[0])"'
 ```
+
+## Other maintainers' ports
+
+A change to a port someone else maintains is prepared here as well, so it gets
+the same duplicate check, tests, and `rake diff[patch]` attachment as any
+other. It never goes on `master`, which holds only the ports maintained from
+here; it gets a branch named for the port and the change. The branch's first
+commit copies the port unchanged from the ports tree, naming the ports commit
+it was copied at, with `CI: no`, so that the next commit holds only the change.
+`sysutils/ocijail` on `ocijail-workdir` shows the layout: `750fb19` copies the
+port, and `4e65f18` adds the fix.
+
+The port skills (`add-port`, `update-port`, `review-port-pr`, and
+`mirror-upstream-commit`) are written for ports on `master`, but
+`update-port`'s steps apply to a branch port too, apart from those only a new
+version needs: reading the release notes, `set-version`, `makesum` and the
+check against upstream's published hash, the requirement-floor check, and the
+versions and release notes in the reviewer's brief. The bug's title names the
+fix, not "Update to X.Y". The port's own maintainer, named on its `MAINTAINER`
+line, is the one who approves the change.
+
+If the port changes in the ports tree after the copy commit, `rake diff[patch]`
+would undo that change. Bring the upstream commit onto the branch with
+`git am -3`, as under "Mirroring upstream commits", and add `CI: no` to its
+message, as for any mirrored commit. `-3` works here because the copy commit
+holds the blobs the upstream patch names. The newest commit touching the port
+is then the upstream one, so name the fix when making the patch:
+`rake 'diff[patch,<fix commit>]'`.
+
+Push the branch by name: `git push origin <branch>`, or, when splitting a push
+as under "Caronade CI", `git push origin <sha>:refs/heads/<branch>` (git needs
+the `refs/heads/` until the branch exists on the remote). Never push it to
+`master`. Caronade builds branch pushes too. Every `rake` task reads the files
+as they are on disk, so on a branch, `rake testport` and `rake diff` see a port
+maintained from here as it was when the branch left `master`. Switch back to
+`master` before testing or diffing one.
+
+When the fault is in the software rather than in the port's own files, the fix
+also goes to the software's own project. The ocijail fix went to
+`dfr/ocijail` on GitHub as pull request 42, and the branch carries it as
+`files/patch-*` until a release includes it.
 
 ## Caronade CI
 
