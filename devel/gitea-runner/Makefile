@@ -2,7 +2,7 @@ PORTNAME=	gitea-runner
 DISTVERSIONPREFIX=	v
 DISTVERSION=	6.2.0
 CATEGORIES=	devel
-MASTER_SITES=	https://gitea.com/gitea/runner/archive/:src
+MASTER_SITES=	https://gitea.com/api/v1/repos/gitea/runner/archive/:src
 DISTFILES=	${DISTVERSIONFULL}.tar.gz:src
 
 MAINTAINER=	douglas@douglasthrift.net
