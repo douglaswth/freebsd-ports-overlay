@@ -1,6 +1,6 @@
 PORTNAME=	gitea-runner
 DISTVERSIONPREFIX=	v
-DISTVERSION=	6.2.0
+DISTVERSION=	6.2.1
 CATEGORIES=	devel
 MASTER_SITES=	https://gitea.com/api/v1/repos/gitea/runner/archive/:src
 DISTFILES=	${DISTVERSIONFULL}.tar.gz:src
@@ -20,11 +20,12 @@ RUN_DEPENDS=	git:devel/git
 USES=		go:1.27+,modules
 USE_RC_SUBR=	gitea_runner
 
+# proxy.golang.org refuses v6 tags of a module path without /v6
 GO_MOD_DIST=	https://gitea.com/gitea/runner/raw/tag/${DISTVERSIONFULL}/
 GO_MODULE=	gitea.com/gitea/runner
 GO_LDFLAGS=	-X ${GO_MODULE}/internal/pkg/ver.version=${DISTVERSIONFULL}
 
-SUB_FILES=	pkg-message
+SUB_FILES=	config.yaml.sample pkg-message
 SUB_LIST=	GITEA_RUNNER_GROUP=${GITEA_RUNNER_GROUP} \
 		GITEA_RUNNER_USER=${GITEA_RUNNER_USER}
 
@@ -46,7 +47,7 @@ post-install:
 		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d \
 		${STAGEDIR}${PREFIX}/etc/syslog.d \
 		${STAGEDIR}/var/db/gitea-runner
-	${INSTALL_DATA} ${FILESDIR}/config.yaml.sample ${STAGEDIR}${ETCDIR}
+	${INSTALL_DATA} ${WRKDIR}/config.yaml.sample ${STAGEDIR}${ETCDIR}
 	${INSTALL_DATA} ${FILESDIR}/newsyslog.conf \
 		${STAGEDIR}${PREFIX}/etc/newsyslog.conf.d/gitea-runner.conf.sample
 	${INSTALL_DATA} ${FILESDIR}/syslog.conf \
