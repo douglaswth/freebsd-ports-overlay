@@ -15,9 +15,13 @@ the port does not exist yet, `add-port`.
 
 ## Step 1: Check whether an update is already pending
 
-Do this before any work. `upgrading` is explicit: *"The next step is to see if
-there is an update already pending… Select `Ports & Packages` in the `Product`
-multiple select menu, and enter the name of the port in the `Summary` field."*
+If the job is a new version and this repo's `CLAUDE.md` lists the port under
+"Updates on hold", stop and tell the user.
+
+Otherwise, search for a pending update before any work. `upgrading` is explicit:
+*"The next step is to see if there is an update already pending… Select `Ports &
+Packages` in the `Product` multiple select menu, and enter the name of the port
+in the `Summary` field."*
 
 ```sh
 bugzilla query --product "Ports & Packages" --summary <portname>
@@ -42,23 +46,34 @@ Every time, before editing anything. Nothing in a version number says
 live". What to extract:
 
 - A security advisory — if there is one, jump to **Security updates** below,
-  because the deliverable count changes from one to three.
+  because the deliverable count changes from one to four.
 - Behavior changes that need an `UPDATING` entry.
 - Requirement floors that moved (step 5).
 - Whether a fix upstream makes an existing `files/patch-*` redundant. A patch
   that no longer applies is a build failure; a patch that still applies but is
   now unnecessary is silent cruft.
+- Whether a related port here has already been fixed for a problem this one
+  shares. Upstream's notes don't cover the port's own files, so look at the
+  recent commits to ports from the same project, or with the same download site
+  or build system, with `git log -p -- ':/<category>/<port>'`; without the `:/`,
+  git looks under the current directory, so from a port's directory it prints
+  nothing.
+  `devel/gitea-runner` had moved its `MASTER_SITES` to gitea.com's API because
+  the web address returned 403 to builds, and `devel/gitea-cli` needed the same
+  change.
 
 ## Step 3: Make the change
 
 ```sh
-portedit set-version -i <version>
+portedit set-version -i <version> Makefile
 ```
 
-**`-i` is required.** Without it `portedit` prints the edited Makefile to stdout
-and leaves the file untouched — a silent no-op that looks like success. The same
-goes for `bump-revision` and `bump-epoch` below; only the read-only
-`unknown-vars` / `unknown-targets` need no flag.
+**`-i` and `Makefile` are both required.** Without `-i`, `portedit` prints the
+edited Makefile to stdout and leaves the file untouched — a silent no-op that
+looks like success. With `-i` but no `Makefile`, it prints its usage and exits
+64. The same goes for `bump-revision` and `bump-epoch` below. The read-only
+`unknown-vars` and `unknown-targets` need `Makefile` but no `-i`. With neither,
+every one of these reads standard input, and can wait on it forever.
 
 `portedit` knows whether the port uses `DISTVERSION`, `DISTVERSIONPREFIX` or
 `PORTVERSION` and edits the right one — do not guess. Then:
@@ -78,9 +93,9 @@ patch file to the port, but do not bump it if updating the port to the latest
 software version and thus already touched `DISTVERSION`"*. So a packaging-only
 change bumps it; a version bump drops it — and `set-version -i` removes it for
 you, verified on a `PORTVERSION` port. Use
-`portedit bump-revision -i`, which sanitizes the variable rather than
-hand-editing it — and `portedit bump-epoch -i` for the rarer `PORTEPOCH` case,
-when a new version sorts *lower* than the old one.
+`portedit bump-revision -i Makefile`, which sanitizes the variable rather than
+hand-editing it — and `portedit bump-epoch -i Makefile` for the rarer
+`PORTEPOCH` case, when a new version sorts *lower* than the old one.
 
 **A LICENSE change is checked against older releases' own metadata, not against
 the project's account of its history.** A changelog line such as "remains MIT
@@ -299,7 +314,11 @@ port's directory. It is not `PORTNAME`, since prefixes such as `py312-` are part
 of it. The log name carries the version, so the glob also finds builds of
 earlier ones. A log with no `build time:` is a package that was downloaded, not
 built. Skip any log ending in `!!! build failure encountered !!!`: a failed
-run's time is how long it took to fail.
+run's time is how long it took to fail. **With no earlier time to go on, say so
+instead of predicting one.** What a port contains is a poor guide:
+`www/py-selenium` 4.55.0 compiles a Rust program, yet built in 3 minutes 18
+seconds. And check a build's status again just before saying it is still
+running, since it may have finished after the last event you saw.
 
 **Then the full matrix, on caronade** — after the commit, in step 11.
 
@@ -335,8 +354,9 @@ session's context reads the diff the way a committer will.
 **Brief it with artifacts, not conclusions.** Give it the diff's path, the
 port directory, the old and new versions, upstream's release notes
 or changelog for that range, the trigger (portscout mail, pkg-fallout log,
-advisory id), and the Porter's Handbook at
-<https://docs.freebsd.org/en/books/porters-handbook/>. Do **not** give it your
+advisory id), the Porter's Handbook at
+<https://docs.freebsd.org/en/books/porters-handbook/>, and, for a security
+update, the draft VuXML entry. Do **not** give it your
 reasoning — why no `UPDATING` entry, why a patch stays, why `PORTREVISION` went
 the way it did. A justification in the brief is the reviewer adopting your
 blind spot instead of finding it.
@@ -346,8 +366,9 @@ Ask it to:
 - read-only: no edits, no `rake` targets that need `sudo`, no Bugzilla writes;
 - check the diff against the release notes (behavior changes needing
   `UPDATING`, moved requirement floors, `files/patch-*` made redundant), against
-  the handbook, and — for a security update — against the three deliverables
-  below, citing the chapter or source for every finding;
+  the handbook, and — for a security update — against the first two of the four
+  deliverables below, since the other two come at and after filing. Cite the
+  chapter or source for every finding;
 - report what it checked and found sound as well as what it found wrong, so
   silence on an area means "not examined", never "fine".
 
@@ -497,7 +518,7 @@ fetch -qo - 'https://bugs.freebsd.org/bugzilla/rest/bug/<bug>/attachment?exclude
 which name it used. The JSON should show `content_type` `text/plain` and
 `is_patch` `1`.
 
-## Security updates have three deliverables, not one
+## Security updates have four deliverables, not one
 
 1. **The port change**, with `PORTREVISION` per step 3.
 2. **A VuXML entry.** `pkg audit` reads VuXML and nothing else, so without an
@@ -506,17 +527,35 @@ which name it used. The JSON should show `content_type` `text/plain` and
    and how to test a change. Observed cost of skipping it: GHSA-q67r-wxfm-97hj
    was published 2026-10-13 and the VuXML entry landed 2026-10-16, only because
    it was asked for on the PR — `pkg audit` reported `0 problem(s)` on an
-   affected installed package throughout.
-3. **A portmgr notification**, to *"request immediate rebuilding and
+   affected installed package throughout. The entry names every port with the
+   flaw, not only the one being updated: search the tree and its `MOVED` file
+   for other ports of the same software. A port that was removed still counts,
+   since its package may still be installed. With no fixed version to name, its
+   range is `<ge>0</ge>`.
+3. **The ports security team on the bug's CC list**, `ports-secteam@FreeBSD.org`,
+   added when the bug is filed. The `security` chapter says that those who are
+   not committers *"should not hesitate to contact the FreeBSD Ports Security
+   Team first."*
+4. **A portmgr notification**, to *"request immediate rebuilding and
    redistribution of the port's package"*, because *"Unsuspecting users of
    `pkg` will otherwise continue to install the old version via `pkg install`
    for several weeks."* Both quotes are `upgrading`'s, and its trigger is
    broader than security alone: *"If the upgrade is motivated by security
    concerns or a serious fault in the currently committed port"* — so a bad
-   build that shipped qualifies too.
+   build that shipped qualifies too. The chapter addresses this to whoever
+   submits the update, so it is ours to send, not the committer's to remember.
+   Send it to `portmgr@FreeBSD.org` once the update is in `main`, and say
+   whether the quarterly branch has it yet. Like any message in the user's name,
+   it is approved first.
 
 Also put `Security: <advisory id>` in the commit message, and ask for an MFH to
-the current quarterly branch.
+the current quarterly branch. Set the bug's `merge-quarterly?` flag as well as
+asking in the description: `bugzilla modify --flag 'merge-quarterly?' <bug>`.
+
+**The commit message says what the flaw lets an attacker do, and from what
+position.** One short paragraph is enough: who can use it, and what they gain.
+Leave out what the release notes or the diff already show, and link the release
+notes instead. Commit `7e26c9d` is an example.
 
 ## Deprecating a port
 

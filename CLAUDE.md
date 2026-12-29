@@ -127,12 +127,17 @@ also goes to the software's own project. The ocijail fix went to
 `dfr/ocijail` on GitHub as pull request 42, and the branch carries it as
 `files/patch-*` until a release includes it.
 
+## Updates on hold
+
+- `sysutils/psmisc` stays at 22.16: newer versions are more Linux-specific.
+
 ## Caronade CI
 
 **Offer the push in the same message as each commit, saying which of the
 commits it carries will get caronade jobs.** Pushing is the user's call, but a
 commit that is never offered has nothing to prompt the push, and only the push
-starts the CI that checks it.
+starts the CI that checks it. When several ports are being updated together,
+offer it once, with the last commit.
 
 A Gitea push webhook on this repository drives caronade, which derives the
 affected ports from each commit's **changed file paths** — the first two
@@ -318,7 +323,7 @@ there is nothing for CI to add.
   handbook's `order` chapter. Not redundant with `portlint`, and the two do not
   agree: `security/py-SecretStorage` is clean under `portclippy` while
   `portlint` wants `RUN_DEPENDS` earlier. Treat neither as authoritative over
-  the other. 13 of the 22 ports here currently fail it.
+  the other. Most ports here currently fail it.
 - `rake portfmt` — `portfmt -i`, formatting the Makefile in place.
 - `rake makesum`, `rake distclean`
 - `rake makepatch` — regenerate `files/patch-*` from `.orig` copies under

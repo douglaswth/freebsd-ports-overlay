@@ -154,6 +154,12 @@ say so and let the user pick the order — a security-motivated update outranks 
 routine version bump, and a `maintainer-feedback?` someone is actively waiting
 on outranks both.
 
+**Then take them one at a time.** Show one port's complete commit message,
+settle it, and commit it before showing the next. Offer the push once, with the
+last commit; if it holds more than five commits, split it as this repo's
+`CLAUDE.md` describes under "Caronade CI". Replies and reports on Bugzilla go
+the same way, one after another.
+
 ## Step 5: Marking read
 
 This is the one mail mutation with a FreeBSD-specific rule, which is why it is
@@ -167,8 +173,9 @@ keeps every outdated port listed at
 version until the port is updated, and it never sees the mailbox, so a message's
 read state changes nothing on its side. When portscout mail arrives, read that
 page, not only the mail: it carries ports the mail did not mention, and it is
-what tells you whether a bump is still owed. Whether to keep a portscout message
-unread as a personal reminder is the user's choice, not an obligation.
+what tells you whether a bump is still owed. A port listed under "Updates on
+hold" in this repo's `CLAUDE.md` isn't owed one. Whether to keep a portscout
+message unread as a personal reminder is the user's choice, not an obligation.
 
 The rest divides cleanly:
 
@@ -177,6 +184,12 @@ The rest divides cleanly:
   the page.
 - **Leave unread**: any `maintainer-feedback?`/`maintainer-approval?` genuinely
   requested of the user and not yet answered.
+
+**A commit notice's work is finished once its commit is mirrored here, or the
+user has decided not to mirror it.** For a security update submitted from here,
+or a fix from here for a bad build that shipped, the portmgr request described
+in `update-port` must be sent too. Settle that before asking whether to mark the
+notice read.
 
 Hand the mail tooling the exact set you enumerated and summarized — never a
 range or a predicate — and let its own confirmation gate run.

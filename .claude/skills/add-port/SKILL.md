@@ -41,8 +41,8 @@ So a taken name is neither a blocker nor a reason to rename the software. The
 remedy is `PKGNAMEPREFIX` or `PKGNAMESUFFIX`, and *"do not make them part of
 `PORTNAME`"*. Two working patterns in reach:
 
-- `devel/gitea-act_runner` — `PORTNAME=act_runner`, `PKGNAMEPREFIX=gitea-`, and
-  the directory named for the resulting `PKGBASE`.
+- `devel/p5-POSIX-strptime` — `PORTNAME=POSIX-strptime`, `PKGNAMEPREFIX=p5-`,
+  and the directory named for the resulting `PKGBASE`.
 - `www/mod_wsgi` — `PKGNAMEPREFIX=${APACHE_PKGNAMEPREFIX}${PYTHON_PKGNAMEPREFIX}`,
   computed rather than literal.
 
@@ -75,8 +75,8 @@ procedure: find the official entry in the NVD dictionary, compare
 Catch typos that would otherwise do nothing silently:
 
 ```sh
-portedit unknown-vars
-portedit unknown-targets
+portedit unknown-vars Makefile
+portedit unknown-targets Makefile
 ```
 
 ## Step 4: Go ports
@@ -100,13 +100,10 @@ library prohibition and dependency preference are `special`'s top-level
   then the versions upstream specifies in `go.mod`, then versions current at
   release.
 - A single-binary Go port needs **no `pkg-plist`** — `PLIST_FILES=` covers it.
-  No Go port exists in this overlay yet, so there is no local Go precedent; the
-  `PLIST_FILES=` *pattern* is in use by `sysutils/dtpstree` (which pairs it
-  with `GNU_CONFIGURE`) and `sysutils/hardlink` (which pairs it with a
-  hand-written `do-install`) — neither of which is Go. Two more ports,
-  `devel/rubygem-jeweler` and `www/rubygem-adsf`, declare `PLIST_FILES=` for a
-  `bin/` entry alongside `USES=gem`, so in-repo precedent for the pattern is
-  four ports; only the first two rely on it alone.
+  The two Go ports here, `devel/gitea-cli` and `devel/gitea-runner`, install
+  more than a binary, so each has a `pkg-plist`. The closest example here
+  is `net/googleworkspace-cli`, a Rust program that installs only `bin/gws` and
+  lists it in `PLIST_FILES=`.
 - `GO_TESTTARGET` defaults to `./...`, so `make test` works with no extra work.
 - **Completion files are always installed, with no option guarding them** —
   *"when available, completion files should always be installed. It is not
@@ -188,9 +185,9 @@ make makeplist
 `makeplist` must be double checked for correctness as it tries to automatically
 guess a few things, and can get it wrong."* Propose it; do not accept it.
 
-Most ports here need no `pkg-plist` at all: 14 of the 22 generate it through
-`USE_PYTHON=autoplist` or `USES=gem`, and two declare `PLIST_FILES=` inline. Check
-which case you are in before writing a file.
+Most ports here need no `pkg-plist` at all: `USE_PYTHON=autoplist` or `USES=gem`
+generates the list for most of them, and a few declare `PLIST_FILES=` inline.
+Check which case you are in before writing a file.
 
 Specifics:
 
@@ -382,7 +379,11 @@ port's directory. It is not `PORTNAME`, since prefixes such as `py312-` are part
 of it. The log name carries the version, so the glob also finds builds of
 earlier ones. A log with no `build time:` is a package that was downloaded, not
 built. Skip any log ending in `!!! build failure encountered !!!`: a failed
-run's time is how long it took to fail.
+run's time is how long it took to fail. **With no earlier time to go on, say so
+instead of predicting one.** What a port contains is a poor guide:
+`www/py-selenium` 4.55.0 compiles a Rust program, yet built in 3 minutes 18
+seconds. And check a build's status again just before saying it is still
+running, since it may have finished after the last event you saw.
 
 Once `testport` passes, write the diff for review into the session scratchpad.
 `rake diff[patch]` is for the attachment, after the commit (step 11), and

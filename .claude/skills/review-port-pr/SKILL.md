@@ -30,8 +30,9 @@ bugzilla query -b <bug> --full
 
 **That does not print the comments.** What it prints, verified against bug
 299391, is id, status, assignee, summary, component, CC, Blocked and Depends —
-**no product and no flags**. For flags use `--oneline`, which renders them:
-`#299391 Closed … [---] maintainer-feedback+`. The comment thread — which is where the submitter's reasoning,
+**no product and no flags**. For the bug's own flags use `--oneline`, which
+renders them: `#299391 Closed … [---] maintainer-feedback+`; a patch's
+`maintainer-approval` is on the attachment (Step 9). The comment thread — which is where the submitter's reasoning,
 the flag requests and any committer discussion live — comes from the REST API:
 
 ```sh
@@ -147,6 +148,11 @@ Work through all of it. Each item has produced a real defect.
   6.1.1's notes then explained that appending Python's `LIBS`/`SYSLIBS` was
   itself the bug, masking a missing `-L${PYTHONLIBDIR}`. The `NEEDED` entry
   cited as proof was the symptom of the defect, not evidence against it.
+- **Don't ask the submitter to drop what upstream declares** unless a build or
+  test here fails with it. `update-port`'s "Recommend what upstream declares"
+  applies to someone else's patch too, even when nothing in the code appears to
+  use the dependency or option. For a dependency upstream doesn't declare, still
+  ask whether it should exist at all, as above.
 - **`PORTREVISION`**, by the `security` chapter's rule: bump it *"if adding a
   patch file to the port, but do not bump it if updating the port to the latest
   software version and thus already touched `DISTVERSION`"*. A packaging-only
@@ -168,7 +174,7 @@ Work through all of it. Each item has produced a real defect.
   at a time.
 - **Whether `pkg-plist` should have changed**, against what the framework
   generates rather than against the diff. Most ports here generate it
-  (`USE_PYTHON=autoplist`, `USES=gem`); two declare `PLIST_FILES=` inline. And
+  (`USE_PYTHON=autoplist`, `USES=gem`); a few declare `PLIST_FILES=` inline. And
   per the `testing` chapter, where options alter the plist the port wants a test
   run with all options selected **and** one with all deselected.
 - **The `UPDATING` entry**, judged against the format `upgrading` specifies
@@ -328,7 +334,11 @@ ends, not when the last one does.
   the glob also finds builds of earlier versions. A log with no `build time:`
   is a package that was downloaded, not built. Skip any log ending in
   `!!! build failure encountered !!!`, since a failed run's time is how long it
-  took to fail.
+  took to fail. **With no earlier time to go on, say so instead of predicting
+  one.** What a port contains is a poor guide: `www/py-selenium` 4.55.0
+  compiles a Rust program, yet built in 3 minutes 18 seconds. And check a
+  build's status again just before saying it is still running, since it may
+  have finished after the last event you saw.
 
 Read poudriere's log for the package that is building, whether that is the port
 or one of its dependencies. Each builder's `starting:` line names its
@@ -351,14 +361,30 @@ Say which checklist items you could not settle and why.
 
 ## Step 9: Answer on Bugzilla, if the user wants one
 
-Only after they have seen the review. Two writes are available:
+Only after they have seen the review.
+
+**`maintainer-approval` belongs to the patch, and may not save if the submitter
+never requested it.** Read the attachment's flags before relying on it:
 
 ```sh
-bugzilla modify -l '<comment>' --flag maintainer-approval+ <bug>
-bugzilla modify -l '<comment>' --flag maintainer-feedback+ <bug>
+fetch -qo - 'https://bugs.freebsd.org/bugzilla/rest/bug/<bug>/attachment?exclude_fields=data'
 ```
 
-`--flag <name>+` sets, `--flag <name>?` requests, `--flag <name>X` clears.
+On bug 301171, where nobody had requested it, setting it with the second command
+below was refused with "You are not authorized to edit attachment", and setting
+it on the web page didn't save either. In that case the comment is the only
+record of the approval, so say "Approved" in it and name the attachment.
+
+Two writes are available:
+
+```sh
+bugzilla modify -l '<comment>' --flag maintainer-feedback+ <bug>
+python3 -c 'import bugzilla; bugzilla.Bugzilla("https://bugs.freebsd.org/bugzilla/xmlrpc.cgi").updateattachmentflags(<bug>, <attachment>, "maintainer-approval", status="+")'
+```
+
+`--flag <name>+` sets, `--flag <name>?` requests, `--flag <name>X` clears. It
+reaches only the bug's own flags, and `maintainer-approval` is offered only on
+attachments, so that one is set through the `bugzilla` Python module.
 
 **Every message that goes out in the user's name is approved or reshaped first,
 and the gate is not yes/no.** Show the draft **in full**, exactly as it will
@@ -387,7 +413,11 @@ Writing the comment itself:
   linkifies by itself.
 
 If the patch needs changes, the comment says what and why, with the evidence —
-a release-note quote, a hash, a `Mk/` line — not just a verdict.
+a release-note quote, a hash, a `Mk/` line — not just a verdict. For each change,
+name the file, say whether the patch adds it or the port already has it, and say
+who would change it and whether approval depends on it. Before saying that
+something isn't needed, build with and without it and compare the files in the
+two packages.
 
 ## Common Mistakes
 
