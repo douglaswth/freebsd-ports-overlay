@@ -167,13 +167,14 @@ task diff: :update_githead do |_, args|
     tree_portdir = portstree.path.join(rel_portdir)
     new_port = !tree_portdir.exist?
 
-    # A port that adds a user or group carries its lines in UIDs and GIDs files
-    # at this repo's root, since only port directories are overlaid on the
-    # tree. The lines for the users and groups this port names go into the
-    # tree's files: each replaces its ID's "# free:" line, or failing that goes
-    # before the first line with a higher ID, as both files are sorted by ID.
-    # Lines the tree already has are left out, so they drop out of the patch
-    # once the change lands.
+    # When a port adds or changes a user or group, the lines for it go in UIDs
+    # and GIDs files at this repo's root, since only port directories are
+    # overlaid on the tree. The lines for the users and groups this port names
+    # go into the tree's files: each replaces the tree's line for the same name
+    # and ID, or its ID's "# free:" line, or failing that goes before the first
+    # line with a higher ID, as both files are sorted by ID. If the tree has
+    # the name under another ID, its line is kept. Lines identical to the
+    # tree's drop out of the patch.
     edits = {}
     {'UIDs' => 'USERS', 'GIDs' => 'GROUPS'}.each do |file, variable|
       ours = portsdir.join(file)
@@ -182,12 +183,19 @@ task diff: :update_githead do |_, args|
       raise "make -V #{variable} failed with status #{$?.exitstatus}" unless $?.success?
       names = names.split
       lines = portstree.path.join(file).readlines
-      added = false
+      changed = false
       ours.readlines.each do |entry|
         entry = "#{entry.chomp}\n"
         name, _, id = entry.split(':', 4)
-        next unless names.include?(name) && lines.none? {|line| line.start_with?("#{name}:")}
+        next unless names.include?(name)
         id = Integer(id, 10)
+        theirs = lines.index {|line| line.start_with?("#{name}:")}
+        if theirs
+          next if lines[theirs] == entry || Integer(lines[theirs].split(':', 4)[2], 10) != id
+          lines[theirs] = entry
+          changed = true
+          next
+        end
         # Some say more, as in "# free: 229, GID used".
         free = lines.index {|line| line =~ /\A# free: #{id}(?!\d)/}
         if free
@@ -196,9 +204,9 @@ task diff: :update_githead do |_, args|
           index = lines.index {|line| line =~ /\A(?:# free: |[^#:][^:]*:[^:]*:)(\d+)/ && $1.to_i > id} || lines.size
           lines.insert(index, entry)
         end
-        added = true
+        changed = true
       end
-      edits[Pathname.new(file)] = lines if added
+      edits[Pathname.new(file)] = lines if changed
     end
 
     # The patch carries the mail header of a commit here -- its author, date

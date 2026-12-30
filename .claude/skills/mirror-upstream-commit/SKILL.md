@@ -78,8 +78,9 @@ The fallback is a local clone of the ports tree:
 git -C <ports-clone> format-patch -1 --stdout <sha> | git am
 ```
 
-A patch touching ports this overlay does not carry can be filtered — `git am`
-passes `--include` and `--exclude` through to `git apply`:
+A patch touching anything this overlay does not carry, such as other ports or
+the ports tree's own `UIDs`, `GIDs`, and category `Makefile`, can be filtered —
+`git am` passes `--include` and `--exclude` through to `git apply`:
 
 ```sh
 fetch -qo - "https://github.com/freebsd/freebsd-ports/commit/<sha>.patch" |
@@ -118,8 +119,8 @@ as the upstream patch, so the blobs the patch starts from *are* here, and
 `git am -3` can merge it. Step 1 shows this case as an upstream commit carrying
 a local commit's author date under a different subject, the committer's.
 
-Check the id before the `..` on each `index` line, skipping the all-zero ones
-that new files carry:
+Check the id before the `..` on the `index` line of each file under
+`<category>/<port>/`, skipping the all-zero ones that new files carry:
 
 ```sh
 git cat-file -e <blob> && echo present
@@ -129,7 +130,9 @@ A missing one means another upstream commit to the port landed in between, and
 Step 3's ordering rule applies instead. When all are present, Step 4's
 `git apply --check` failing is expected; this check takes its place.
 
-`git am -3 <sha>.patch` then falls back to a three-way merge.
+`git am -3 --include='<category>/<port>/*' <sha>.patch` then falls back to a
+three-way merge. `--include` leaves out the ports tree's own files, such as
+`UIDs`, `GIDs`, and the category `Makefile`, whose starting blobs aren't here.
 
 **When the merge is clean, `git am` commits straight away and never stops.**
 Run Step 6's comparison on the new commit, since a file that merged cleanly can
@@ -174,6 +177,10 @@ changed. It landed as `249ced8`. The same day, `e52a167a7c74` (rubygem-adsf
 and landed as `071ea4d` without stopping; Step 6 then found all three files
 byte-identical to upstream.
 
+Step 6's last paragraph, on `UIDs` and `GIDs`, still applies. Do it only after
+`git am` has finished: amending while it is stopped changes the commit before
+this one.
+
 ## Step 4: Preflight
 
 Two properties gate the operation, and `git apply --check` tests only one of
@@ -186,7 +193,8 @@ git apply --check <sha>.patch     # writes nothing
 
 `git am` **refuses outright on a dirty index** — `fatal: Dirty index: cannot
 apply patches` — so a clean `apply --check` on a repo with staged work still
-fails at the `am`. Check both.
+fails at the `am`. Check both. If Step 2 filters the patch, give
+`git apply --check` here and each `git am` in Step 5 the same `--include`.
 
 Only the **first** patch of a dependent pair can be `apply --check`ed; the
 second's context does not exist until the first lands. So for a series: check,
@@ -201,6 +209,11 @@ against a tree the earlier ones never reached:
 ```sh
 git am <first>.patch && git am <second>.patch
 ```
+
+If a patch other than the last adds or changes a user or group that has lines
+in this repo's `UIDs` or `GIDs`, end the chain at that patch. Once it has
+applied, remove the lines as Step 6's last paragraph says, then start a new
+chain with the patches after it.
 
 Whitespace warnings from `git am` on a patch that adds a `files/patch-*` are
 normal: the embedded patch's own context lines carry trailing whitespace
@@ -235,6 +248,18 @@ Byte-identical across the whole directory is what settles it. This matters most
 where the local file has diverged from upstream for a reason — a clean apply on
 a structurally different file can land the intended content twice, or in the
 wrong place.
+
+**If the commit adds or changes the port's user or group in the ports tree,
+remove its lines from `UIDs` and `GIDs` at this repo's root, and delete a file
+that has no lines left.** Do this even when the port landed unchanged. A line
+left behind with the same ID replaces the tree's, so if the tree's line changes
+later, builds from here use the old one and `rake diff` puts it in the patch.
+Put the removal in the mirrored commit: stage it (`git rm` a file with no lines
+left, `git add` one that keeps some), then run `git commit --amend --no-edit`.
+That works only while the mirrored commit is the newest one and hasn't been
+pushed, so in a series, do it before applying the next patch, as Step 5 says.
+If the commit has been pushed, or the port landed unchanged and there is no
+mirrored commit, the removal is a commit of its own.
 
 ## Step 7: CI on push
 
@@ -293,7 +318,8 @@ those would leak into an upstream submission.
   Check which commit creates a file the other modifies.
 - **Splitting a dependent series across separate tool calls.** A later patch
   can then be applied after an earlier one failed, against a tree the earlier
-  one never reached. One `&&`-chained command stops at the first failure.
+  one never reached. One `&&`-chained command stops at the first failure. The
+  exception is the stop Step 5 describes, for `UIDs` and `GIDs` lines.
 - **Building a conclusion from output sliced with `head`/`tail`.** And an empty
   `grep` cannot distinguish "absent" from "the command died" — check the exit
   status alongside filtered output.
