@@ -150,7 +150,7 @@ that touches only root-level files, this one included, generates nothing.
 Gitea cuts the commit list of a push to `[ui] FEED_MAX_COMMIT_NUM`, 5 by
 default and unset on this server, before it notifies webhooks
 (`services/repository/push.go`), and the list is newest first. Commits that
-generate no job (root-level files only, or `CI: no`) still take up places, but
+need no build (root-level files only, or `CI: no`) still take up places, but
 losing them costs nothing; a dropped commit that needed a build gets no job and
 no error. So when a push holds more than five, split it oldest first so each
 batch ends with a commit that needs CI in its last five, naming its newest
@@ -205,10 +205,13 @@ Jobs are generated per commit, on the queues listed under `default_queues`.
 That setting lives in caronade's own config on the CI host, at
 `/usr/local/etc/caronade/caronade.yaml` — root-owned, and generated from the
 configuration-management repo, not a file in this repository. A line `CI: no` in the
-commit message suppresses job generation; `CI: yes` forces all queues. With
-neither, the default applies. The tag has to start its line, and is matched
-case-insensitively with `no` tested before `yes`, so any `ci:` line containing
-"no" anywhere counts as no.
+commit message keeps caronade from building anything; `CI: yes` forces all
+queues. With neither, the default applies. The tag has to start its line, and is
+matched case-insensitively with `no` tested before `yes`, so any `ci:` line
+containing "no" anywhere counts as no. A `CI: no` commit that adds or modifies a
+path at least three deep still gets an entry in caronade's list, with no builds,
+that stays marked as waiting. Nothing is queued for it, so don't wait for it to
+finish.
 
 Every mirrored upstream commit touches a port directory, so **mirroring in bulk
 will match en masse** and queue a job per commit per default queue. Before any
