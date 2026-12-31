@@ -385,6 +385,16 @@ instead of predicting one.** What a port contains is a poor guide:
 seconds. And check a build's status again just before saying it is still
 running, since it may have finished after the last event you saw.
 
+**Text copied from upstream into the port's files, such as a sample's header
+comment, gets checked like your own: run what it tells the reader to run, as
+the port installs it.** `devel/gitea-runner`'s `config.yaml.sample` took its
+header from upstream's `config init`, and the command in it needed
+`-c %%ETCDIR%%/config.yaml` to change the installed file. Outside the plist,
+`%%ETCDIR%%` is filled in only in a file under `files/` whose name ends in
+`.in` and that `SUB_FILES` lists without the `.in` (`USE_RC_SUBR` adds its
+scripts to that list itself), so the sample became
+`files/config.yaml.sample.in`.
+
 Once `testport` passes, write the diff for review into the session scratchpad.
 `rake diff[patch]` is for the attachment, after the commit (step 11), and
 refuses to run before it:

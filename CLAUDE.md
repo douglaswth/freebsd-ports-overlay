@@ -38,6 +38,11 @@ link, not a bare number** — `[bug 299978](https://bugs.freebsd.org/bugzilla/sh
 Not in Bugzilla comments themselves, which render as plain text: there the
 number alone is the convention, and Bugzilla links it.
 
+**In a Bugzilla report or comment, address a person by the first name Bugzilla
+shows for them, not by their login:** "Jane,", not "jdoe@,". Keep to what is
+being asked and what the submitter can offer, and leave out phrases that
+describe their work for them, such as "thank you for looking after it".
+
 ## Mirroring upstream commits
 
 Upstream changes are brought in with `git am`, not by hand-editing, so the
