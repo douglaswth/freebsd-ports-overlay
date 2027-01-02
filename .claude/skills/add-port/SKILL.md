@@ -291,7 +291,8 @@ ends, not when the last one does.
   jail matching this host's version and architecture, ignoring the patch level
   (`-pN`), unless one is passed as `rake 'testport[<jail>]'`. `latest` there
   points at the previous run until the new one starts, so record it when
-  handing over the command.
+  handing over the command. On a jail's first run, neither that directory nor
+  `latest` exists yet: record that, and treat `latest` appearing as the change.
 
   Below, `<spec>` is the port's origin, followed by `@<flavor>` when a flavor
   was passed; poudriere writes it that way in its status lines and in
@@ -445,10 +446,11 @@ author, date and message. Generate it with `rake diff[patch]`, which writes
 the category `Makefile` hunk included, so a committer can `git am` it. It
 refuses to run while the port has uncommitted changes.
 
-**Then push, and wait for caronade before drafting anything.** The push builds
-the commit on every queue in `default_queues`; `CI: yes` in the message forces
-every queue, including the emulated jails a default push never touches. Each
-port in the commit becomes a caronade job, whose page is
+**Then push, and wait for caronade before drafting anything.** A push builds the
+commit on the queues in `default_queues`, which are the newest release on amd64
+and `portlint`. **A change that will be submitted needs every queue, so put
+`CI: yes` in its commit message:** that adds the older releases and the emulated
+arm64 jails. Each port in the commit becomes a caronade job, whose page is
 `https://caronade.douglasthrift.net/builds/<job id>/`, with the full logs.
 
 **Commits that need a job must be among the newest five of a push.** Gitea
@@ -470,6 +472,11 @@ first finished status (`portlint` takes seconds) links to the job page in its
 queue is `waiting` or `building`. Do not draft the report until every queue has
 passed. A failure is a change like any other — fix it, and the port goes back
 through steps 9 and 10.
+
+**An arm64 queue that stops because qemu can't build a dependency hasn't tested
+the port** (this repo's `CLAUDE.md`, "Testing before submitting"). Don't fix the
+port for it or wait for it to pass: tell the user, and leave that jail out of
+the report's list.
 
 **Start that `Monitor` as soon as the job id is known**, not once the build
 seems slow. The job log is

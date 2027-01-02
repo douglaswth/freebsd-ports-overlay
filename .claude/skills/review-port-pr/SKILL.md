@@ -247,11 +247,22 @@ reconcile by hand, treat neither as authoritative — and do **not** expect
 `rake portfmt` to fix a `portclippy` complaint. It aligns tabs and sorts tokens
 within a variable; it does not reorder variables.
 
-**`rake testport` is the user's to run** — it needs sudo, which a Claude
-session may not allow. Hand them the command rather than gating on it:
+**`rake testport` is the user's to run** — it needs sudo, which a Claude session
+may not allow. Hand them the command rather than gating on it. Test the patch on
+every supported FreeBSD release and Tier 1 architecture (this repo's
+`CLAUDE.md`, "Testing before submitting"), since caronade won't build it: once
+on this host's own jail, then once on each of the other jails for those, named
+as `poudriere jail -l` lists them, with the emulated ones last. If one is
+missing, tell the user. Hand over one command at a time, and the next once that
+build has ended, whether it passed or failed: a failure on only one release or
+architecture is worth knowing. An arm64 build that stops because qemu can't
+build a dependency hasn't tested the patch, so report it that way and not as a
+failure. Keep the patch applied until the last build ends, since each one reads
+this working copy.
 
 ```sh
 rake testport
+rake 'testport[<jail>]'
 ```
 
 **Follow the build with `Monitor`, from the turn that hands over the
@@ -269,7 +280,8 @@ ends, not when the last one does.
   jail matching this host's version and architecture, ignoring the patch level
   (`-pN`), unless one is passed as `rake 'testport[<jail>]'`. `latest` there
   points at the previous run until the new one starts, so record it when
-  handing over the command.
+  handing over the command. On a jail's first run, neither that directory nor
+  `latest` exists yet: record that, and treat `latest` appearing as the change.
 
   Below, `<spec>` is the port's origin, followed by `@<flavor>` when a flavor
   was passed; poudriere writes it that way in its status lines and in
@@ -357,7 +369,9 @@ reviewing an attachment.
 Give the verdict and the evidence to the user before touching Bugzilla.
 Structure it as: what the patch claims, what you verified, what you found, and
 what you recommend (approve / request changes / needs more from the submitter).
-Say which checklist items you could not settle and why.
+List each jail the patch was tested on with its result, and any supported
+release or architecture it wasn't tested on. Say which checklist items you could
+not settle and why.
 
 ## Step 9: Answer on Bugzilla, if the user wants one
 

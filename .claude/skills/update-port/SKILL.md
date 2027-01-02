@@ -226,7 +226,8 @@ ends, not when the last one does.
   jail matching this host's version and architecture, ignoring the patch level
   (`-pN`), unless one is passed as `rake 'testport[<jail>]'`. `latest` there
   points at the previous run until the new one starts, so record it when
-  handing over the command.
+  handing over the command. On a jail's first run, neither that directory nor
+  `latest` exists yet: record that, and treat `latest` appearing as the change.
 
   Below, `<spec>` is the port's origin, followed by `@<flavor>` when a flavor
   was passed; poudriere writes it that way in its status lines and in
@@ -323,12 +324,10 @@ running, since it may have finished after the last event you saw.
 **Then the full matrix, on caronade** — after the commit, in step 11.
 
 Which jails *should* exist comes from this repo's `CLAUDE.md` ("Testing before
-submitting"): the oldest supported version from `Mk/bsd.port.mk`, and the
-architectures from FreeBSD's platforms page. The trees can disagree on the
-`Mk/` line, so read it from the tree you are about to build against (`githead`
-for `rake testport`) and say which one it was. Compare the result with the
-jails `poudriere jail -l` lists; if a live branch or architecture has no jail,
-surface that rather than quietly skipping it.
+submitting"): each release on FreeBSD's security page whose expected end-of-life
+date hasn't passed, on each Tier 1 architecture on its platforms page. Compare
+the result with the jails `poudriere jail -l` lists; if a supported release or
+architecture has no jail, surface that rather than quietly skipping it.
 
 ## Step 9: Produce the diff
 
@@ -407,10 +406,11 @@ this repo's `CLAUDE.md`) rather than submitting a patch that undoes them. If
 the change spans more than one commit here, `rake 'diff[patch,<commit>]'`
 takes the header from the one named.
 
-**Then push, and wait for caronade before drafting anything.** The push builds
-the commit on every queue in `default_queues`; `CI: yes` in the message forces
-every queue, including the emulated jails a default push never touches. Each
-port in the commit becomes a caronade job, whose page is
+**Then push, and wait for caronade before drafting anything.** A push builds the
+commit on the queues in `default_queues`, which are the newest release on amd64
+and `portlint`. **A change that will be submitted needs every queue, so put
+`CI: yes` in its commit message:** that adds the older releases and the emulated
+arm64 jails. Each port in the commit becomes a caronade job, whose page is
 `https://caronade.douglasthrift.net/builds/<job id>/`, with the full logs.
 
 **Commits that need a job must be among the newest five of a push.** Gitea
@@ -432,6 +432,11 @@ first finished status (`portlint` takes seconds) links to the job page in its
 queue is `waiting` or `building`. Do not draft the report until every queue has
 passed. A failure is a change like any other — fix it, and the port goes back
 through steps 6 to 10.
+
+**An arm64 queue that stops because qemu can't build a dependency hasn't tested
+the port** (this repo's `CLAUDE.md`, "Testing before submitting"). Don't fix the
+port for it or wait for it to pass: tell the user, and leave that jail out of
+the report's list.
 
 **Start that `Monitor` as soon as the job id is known**, not once the build
 seems slow. The job log is
@@ -589,8 +594,8 @@ conventions. **Never add `Co-Authored-By: Claude` or `Claude-Session`
 trailers** — see this repo's `CLAUDE.md`.
 
 A commit touching a port directory generates caronade jobs on push. Upstream
-commits mirrored in need `CI: no`; your own changes want the build, and
-`CI: yes` forces all queues.
+commits mirrored in need `CI: no`; a change that will be submitted needs
+`CI: yes`, which runs every queue.
 
 ## Common Mistakes
 

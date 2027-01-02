@@ -206,17 +206,18 @@ dependency update together with what was learned making it. The tag works
 because `path_match` defaults to a pattern that never matches a real path, so no
 queue can bypass it.
 
-Jobs are generated per commit, on the queues listed under `default_queues`.
-That setting lives in caronade's own config on the CI host, at
+Jobs are generated per commit, on the queues listed under `default_queues`. That
+setting lives in caronade's own config on the CI host, at
 `/usr/local/etc/caronade/caronade.yaml` — root-owned, and generated from the
-configuration-management repo, not a file in this repository. A line `CI: no` in the
-commit message keeps caronade from building anything; `CI: yes` forces all
-queues. With neither, the default applies. The tag has to start its line, and is
-matched case-insensitively with `no` tested before `yes`, so any `ci:` line
-containing "no" anywhere counts as no. A `CI: no` commit that adds or modifies a
-path at least three deep still gets an entry in caronade's list, with no builds,
-that stays marked as waiting. Nothing is queued for it, so don't wait for it to
-finish.
+configuration-management repo, not a file in this repository. A line `CI: no` in
+the commit message keeps caronade from building anything; `CI: yes` forces all
+queues. With neither, the default applies. A change that will be submitted needs
+`CI: yes`, since the default queues cover only the newest release on amd64. The
+tag has to start its line, and is matched case-insensitively with `no` tested
+before `yes`, so any `ci:` line containing "no" anywhere counts as no. A
+`CI: no` commit that adds or modifies a path at least three deep still gets an
+entry in caronade's list, with no builds, that stays marked as waiting. Nothing
+is queued for it, so don't wait for it to finish.
 
 Every mirrored upstream commit touches a port directory, so **mirroring in bulk
 will match en masse** and queue a job per commit per default queue. Before any
@@ -293,11 +294,13 @@ there is nothing for CI to add.
 
   The output is in exactly the form `git format-patch` would give: the mail
   header of the latest commit touching the port (author, date, message), the
-  diffstat, the diff, and the git version signature. So it applies with
-  `git am` and keeps the author. A `commit` argument names a different commit
-  for the header, for when the change spans several here. While the port has
-  uncommitted changes the header would describe a commit the diff does not
-  match, so `rake diff` leaves it out and says so on stderr.
+  diffstat, the diff, and the git version signature. So it applies with `git am`
+  and keeps the author. The one difference is that any line starting `CI:`, in
+  either case, is left out of the message, since it is for caronade. A `commit`
+  argument names a different commit for the header, for when the change spans
+  several here. While the port has uncommitted changes the header would describe
+  a commit the diff does not match, so `rake diff` leaves it out and says so on
+  stderr.
 
   `rake diff[patch]` writes that to `<PKGNAME>.diff` at the repo root, which
   `.gitignore` covers, and refuses to run while the port has uncommitted
@@ -423,18 +426,21 @@ read-only archive frozen at r569609 from the April 2021 git migration, which is
 why the old svn-based `rake diff` was replaced rather than repaired — it would
 have produced a confident diff against a five-year-old tree.
 
-Test one jail per live FreeBSD branch, at the newest point release of each. Do
-not hardcode which versions or architectures those are — read the minimum
-supported `OSVERSION` out of `Mk/bsd.port.mk` (it errors below a fixed value),
-and take the architectures worth testing from the current Tier 1 set at
-<https://www.freebsd.org/platforms/>.
+Test every FreeBSD release that is still supported, not only the newest of each
+branch, on every Tier 1 architecture, with one jail for each combination. Do not
+hardcode which those are. Read the supported releases from
+<https://www.freebsd.org/security/#sup>, leaving out any whose expected
+end-of-life date has passed, since the page can still list one after that, and
+the Tier 1 architectures from <https://www.freebsd.org/platforms/>. The
+`OSVERSION` check in `Mk/bsd.port.mk` is no substitute: it can still allow a
+release after its support has ended.
 
 **A jail runs on its host's kernel, so a host can only run jails of its own
-FreeBSD version or older.** Testing every live branch therefore takes a host on
-the newest one; a host on an older branch cannot test the newer branches at all.
-poudriere does not refuse such a jail, it warns "Host kernel must be same or
-newer than jail" and "Expect build failures" (`common.sh`), so a run there says
-nothing about the port. Compare the jail's version with `sysctl -n
+FreeBSD version or older.** Testing every supported release therefore takes a
+host on the newest one; a host on an older release cannot test the newer ones at
+all. poudriere does not refuse such a jail, it warns "Host kernel must be same
+or newer than jail" and "Expect build failures" (`common.sh`), so a run there
+says nothing about the port. Compare the jail's version with `sysctl -n
 kern.osreldate` before proposing one, and list only the jails that actually ran
 in a PR.
 
@@ -452,7 +458,7 @@ If they differ, the run fails at `fetch-depends` without testing the port.
 
 A port can go onto a host before any package repository carries it: build it
 with `poudriere bulk`, then install from that build's output. `<jail>` is the
-jail matching the host's version and architecture, such as `144amd64`.
+jail matching the host's version and architecture, such as `152amd64`.
 
 ```sh
 rake update_githead

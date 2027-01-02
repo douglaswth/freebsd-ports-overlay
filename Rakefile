@@ -287,6 +287,11 @@ task diff: :update_githead do |_, args|
       email = git_output('format-patch', '-1', '--stdout', commit)
       header = email[/\A.*?^---\n/m] or raise "no --- line in git format-patch output for #{commit}"
       signature = email[/^-- \n.*\z/m] or raise "no signature in git format-patch output for #{commit}"
+      # A CI: line is for caronade, not for whoever applies the patch. The mail
+      # headers end at the first blank line, which has to stay.
+      headers, blank, message = header.partition("\n\n")
+      message = message.gsub(/^\n(?:CI:.*\n)+(?=\n|---$)/i, '').gsub(/^CI:.*\n/i, '')
+      header = headers + blank + message
       diff = header + diff + signature
     end
 

@@ -279,7 +279,7 @@ job must be among the newest five of a push (this repo's `CLAUDE.md`,
 "Caronade CI", has the batching command).
 
 Measured on the 2026-10-16 push of four commits: two builds, one per
-port-touching commit, each with a `14.4/amd64` and a `portlint` job; the two
+port-touching commit, each with an amd64 job and a `portlint` job; the two
 root-level-only commits generated nothing. For one or two commits that is cheap
 enough to leave alone — ask the user rather than deciding, since rewriting an
 upstream message to insert `CI: no` is a change to the thing being mirrored.
